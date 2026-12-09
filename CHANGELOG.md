@@ -1,5 +1,12 @@
 # Change Logs
 
+## v0.0.12
+
+ - playground: start with the first sample ( `mod.samples`, idx 0, with its `cfg` ) when the chart has `samples`, as a
+   new chart in the editor does; the cases are still in the case menu. charts without `samples` start with the first
+   case as before
+
+
 ## v0.0.11
 
  - playground: list each of `mod.samples(o)` in the data menu ( `sample: <label> ( <name> )` ), loaded with

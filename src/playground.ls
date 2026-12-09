@@ -1,7 +1,7 @@
 # mctest playground: 拿一張圖來玩. `mctest serve` 之後開 /playground
 #
 #  - 資料與設定的起點直接取自 chart 的 test case ( test/index.ls ) 與 mod.sample, 不必另外準備
-#  - 有 mod.samples 時每組範本各一項; 範本的語系用上方的選單 ( 或網址的 ?lng= ) 切換
+#  - 有 mod.samples 時每組範本各一項, 開啟時用第 0 組; 範本的語系用上方的選單 ( 或網址的 ?lng= ) 切換
 #  - 選一個 case 就套用它的資料、config 與大小; 有 steps 的可以按「跑 steps」看動畫
 #  - 設定面板依 mod.config 自動產生 ( number / boolean / choice / color / format / text ),
 #    font ( 字型名稱 ) / quantity ( 數字 + 單位 ), palette 給幾組現成的. 預設把圖放大到填滿可用空間
@@ -362,12 +362,15 @@ mctest.boot!
       fit = $(\#fit).checked
       $(\#size).textContent = "#{Math.round b.width} × #{Math.round b.height}" + (if fit => '' else ' · 拖右下角改大小')
     ).observe $(\#stage)
-    # 起點: 第一個 case, 沒有就用 sample
-    if cases.length => sel.value = 0; pg.apply-case cases.0
+    # 起點: 有 mod.samples 就用第 0 組 ( 同編輯器裡新圖的樣子 ), 否則第一個 case, 都沒有就用 sample
+    if !(chart.mod.samples and list.length) and cases.length => sel.value = 0; pg.apply-case cases.0
     else
-      set-size [640, 400]
-      pg.reset-config!
-      if list.length => load-source list.0
+      make-chart url-block!
+        .then ->
+          set-size [640, 400]
+          pg.reset-config!
+          if list.length => load-source list.0
+        .catch (e) -> $(\#err).textContent = String(e.stack or e)
   .catch (e) ->
     $(\#err).textContent = String(e.stack or e)
     console.error e
