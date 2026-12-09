@@ -1,5 +1,14 @@
 # Change Logs
 
+## v0.0.11
+
+ - playground: list each of `mod.samples(o)` in the data menu ( `sample: <label> ( <name> )` ), loaded with
+   `mod.sample({lng, idx})`; charts without `samples` still get one `sample` item. a sample's `cfg` is applied
+   over the current config, and the config panel follows. `sample` may return a Promise
+ - playground: language menu ( `en`, `zh-TW`, `zh-CN`, or `?lng=` ) passed to `samples` / `sample` as `lng`;
+   changing it lists the samples again
+
+
 ## v0.0.10
 
  - playground: picking a case applies its `block` ( suite and case, the case's first, same as the run ), and the

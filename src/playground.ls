@@ -1,6 +1,7 @@
 # mctest playground: 拿一張圖來玩. `mctest serve` 之後開 /playground
 #
 #  - 資料與設定的起點直接取自 chart 的 test case ( test/index.ls ) 與 mod.sample, 不必另外準備
+#  - 有 mod.samples 時每組範本各一項; 範本的語系用上方的選單 ( 或網址的 ?lng= ) 切換
 #  - 選一個 case 就套用它的資料、config 與大小; 有 steps 的可以按「跑 steps」看動畫
 #  - 設定面板依 mod.config 自動產生 ( number / boolean / choice / color / format / text ),
 #    font ( 字型名稱 ) / quantity ( 數字 + 單位 ), palette 給幾組現成的. 預設把圖放大到填滿可用空間
@@ -230,13 +231,31 @@ set-size = ([w, h]) ->
   pg.size = [w, h]
   $(\#stage).style <<< {width: "#{w}px", height: "#{h}px"}
 
+# 範例資料的語系 ( 給 mod.samples / mod.sample 的 lng ): 網址的 ?lng= 優先, 否則 en
+pg.lng = (new URLSearchParams(location.search)).get(\lng) or \en
+
 # 資料來源: mod.sample, 各 suite 的 data. case: 不含 dash 的 test case
+# 有 mod.samples ( 多組範本, @plotdb/chart 3.21 ) 就每組一項, 依 idx 向 mod.sample 取; label 依 lng
 sources = ->
   ret = []
-  if pg.chart.mod.sample => ret.push {name: "sample ( mod.sample )", get: -> pg.chart.mod.sample!}
+  mod = pg.chart.mod
+  list = if mod.samples and mod.sample => (try mod.samples({lng: pg.lng}) catch e => console.warn e; []) or [] else []
+  if list.length => list.map (s, idx) ->
+    ret.push {name: "sample: #{s.label or s.name} ( #{s.name} )", get: -> mod.sample {lng: pg.lng, idx}}
+  else if mod.sample => ret.push {name: "sample ( mod.sample )", get: -> mod.sample {lng: pg.lng}}
   for s in mctest.suites => for k, v of (s.data or {}) => let v
     ret.push {name: "data: #k", get: -> clone(if typeof(v) == \function => v! else v)}
   ret
+
+# 套用一個資料來源. sample 可以回 Promise; 帶 cfg 的 ( samples spec ) 疊到目前的設定上
+load-source = (s) ->
+  Promise.resolve(s.get!)
+    .then (d) ->
+      if d and d.cfg =>
+        pg.chart.config clone(d.cfg)
+        render-panel!
+      pg.set-data d
+    .catch (e) -> $(\#err).textContent = String(e.stack or e)
 
 case-data = (c) ->
   s = c.suite
@@ -310,13 +329,22 @@ mctest.boot!
     sel.onchange = -> if sel.value != '' => pg.apply-case cases[+sel.value]
     # 資料選單
     src = $ \#source
-    list = sources!
-    src.appendChild el(\option, {value: ''}, "-- 換資料 ( 保留設定 ) --")
-    list.map (s, i) -> src.appendChild el(\option, {value: i}, s.name)
+    list = []
+    fill-sources = ->
+      list := sources!
+      src.innerHTML = ''
+      src.appendChild el(\option, {value: ''}, "-- 換資料 ( 保留設定 ) --")
+      list.map (s, i) -> src.appendChild el(\option, {value: i}, s.name)
+    fill-sources!
     src.onchange = ->
       if src.value == '' => return
-      try pg.set-data list[+src.value].get! catch e => $(\#err).textContent = String(e.stack or e)
+      load-source list[+src.value]
       src.value = ''
+    # 語系: 換了就重列資料來源 ( label 跟著換 ), 之後選的 sample 用新語系
+    lng = $ \#lng
+    if !Array.from(lng.options).find(-> it.value == pg.lng) => lng.appendChild el(\option, {value: pg.lng}, pg.lng)
+    lng.value = pg.lng
+    lng.onchange = -> pg.lng = lng.value; fill-sources!
     $(\#apply).onclick = apply-editor
     $(\#steps).onclick = pg.run-steps
     $(\#reset).onclick = -> pg.reset-config!
@@ -339,7 +367,7 @@ mctest.boot!
     else
       set-size [640, 400]
       pg.reset-config!
-      if list.length => pg.set-data list.0.get!
+      if list.length => load-source list.0
   .catch (e) ->
     $(\#err).textContent = String(e.stack or e)
     console.error e
